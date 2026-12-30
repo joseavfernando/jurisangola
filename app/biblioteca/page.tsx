@@ -1,66 +1,163 @@
-import Link from "next/link";
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import { Download, BookOpen } from "lucide-react";
+import { Download, BookOpen, Search } from "lucide-react";
 
-async function getBooks() {
-  const { data, error } = await supabase
-    .from("books")
-    .select("*, book_categories(name)")
-    .eq("is_published", true)
-    .order("title");
+type Category = {
+  id: string;
+  name: string;
+};
 
-  if (error) {
-    console.error(error);
-    return [];
-  }
-  return data || [];
-}
+type Book = {
+  id: string;
+  title: string;
+  author: string | null;
+  description: string | null;
+  cover_url: string | null;
+  file_url: string | null;
+  published_year: number | null;
+  book_categories: { name: string } | null;
+  category_id: string | null;
+};
 
-async function getCategories() {
-  const { data } = await supabase
-    .from("book_categories")
-    .select("id, name")
-    .order("name");
-  return data || [];
-}
+export default function BibliotecaPage() {
+  const [books, setBooks] = useState<Book[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(true);
 
-export default async function BibliotecaPage() {
-  const [books, categories] = await Promise.all([getBooks(), getCategories()]);
+  const [search, setSearch] = useState("");
+  const [categoryId, setCategoryId] = useState("all");
+
+  useEffect(() => {
+    const fetchData = async () => {
+      setLoading(true);
+
+      const [booksRes, categoriesRes] = await Promise.all([
+        supabase
+          .from("books")
+          .select("*, book_categories(name)")
+          .eq("is_published", true)
+          .order("title"),
+        supabase.from("book_categories").select("id, name").order("name"),
+      ]);
+
+      setBooks((booksRes.data as Book[]) || []);
+      setCategories((categoriesRes.data as Category[]) || []);
+      setLoading(false);
+    };
+
+    fetchData();
+  }, []);
+
+  const filteredBooks = useMemo(() => {
+    const term = search.trim().toLowerCase();
+
+    return books.filter((book) => {
+      const matchesCategory =
+        categoryId === "all" || book.category_id === categoryId;
+
+      const matchesSearch =
+        term === "" ||
+        book.title.toLowerCase().includes(term) ||
+        (book.author || "").toLowerCase().includes(term);
+
+      return matchesCategory && matchesSearch;
+    });
+  }, [books, search, categoryId]);
 
   return (
     <>
       <Header />
 
-      <main className="pt-16 md:pt-20 min-h-screen bg-[#F5F7FA]">
+      <main className="pt-20 min-h-screen bg-[#F5F7FA]">
         {/* Hero */}
-        <section className="bg-[#0A2540] py-12 sm:py-16">
+        <section className="bg-[#0A2540] py-16">
           <div className="max-w-5xl mx-auto px-4 text-center">
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-white mb-4">
+            <h1 className="text-3xl md:text-4xl font-bold text-white mb-4">
               Biblioteca Digital
             </h1>
             <p className="text-white/70 max-w-2xl mx-auto">
-              Materiais e livros sobre Direito Angolano e Internacional ao teu alcance.
+              Materiais e livros sobre Direito Angolano e Internacional ao teu
+              alcance.
             </p>
           </div>
         </section>
 
-        <section className="max-w-6xl mx-auto px-4 py-10 sm:py-16">
-          {books.length === 0 ? (
-            <div className="bg-white rounded-2xl p-8 sm:p-12 text-center">
+        <section className="max-w-6xl mx-auto px-4 py-12">
+          {/* Filtros */}
+          <div className="bg-white rounded-2xl border border-gray-100 p-4 md:p-5 mb-8">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* Pesquisa */}
+              <div className="md:col-span-2">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Pesquisar
+                </label>
+                <div className="relative">
+                  <Search
+                    size={18}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                  />
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Pesquisar por título ou autor..."
+                    className="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#C9A227]"
+                  />
+                </div>
+              </div>
+
+              {/* Categoria */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Categoria
+                </label>
+                <select
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#C9A227]"
+                >
+                  <option value="all">Todas as categorias</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="mt-3 text-sm text-gray-500">
+              {loading
+                ? "A carregar livros..."
+                : `${filteredBooks.length} livro(s) encontrado(s)`}
+            </div>
+          </div>
+
+          {/* Lista */}
+          {loading ? (
+            <div className="bg-white rounded-2xl p-12 text-center text-gray-500">
+              A carregar biblioteca...
+            </div>
+          ) : filteredBooks.length === 0 ? (
+            <div className="bg-white rounded-2xl p-12 text-center">
               <BookOpen className="mx-auto text-gray-300 mb-4" size={48} />
-              <p className="text-gray-500">Ainda não existem livros publicados.</p>
+              <p className="text-gray-500">
+                Nenhum livro encontrado com estes filtros.
+              </p>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {books.map((book) => (
+              {filteredBooks.map((book) => (
                 <div
                   key={book.id}
                   className="bg-white rounded-2xl border border-gray-100 overflow-hidden hover:shadow-md transition flex flex-col"
                 >
                   {/* Capa */}
-                  <div className="h-40 sm:h-48 bg-gray-100 flex items-center justify-center overflow-hidden">
+                  <div className="h-48 bg-gray-100 flex items-center justify-center overflow-hidden">
                     {book.cover_url ? (
                       <img
                         src={book.cover_url}

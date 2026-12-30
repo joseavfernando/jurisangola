@@ -6,7 +6,7 @@ Plataforma oficial do **JúrisAngola**, um ecossistema digital de educação e d
 
 🌐 Site: [https://jurisangola-wine.vercel.app](https://jurisangola-wine.vercel.app)
 
-<img src="./app//public/image.png">
+<img src="./app/public/image.png">
 
 ## Sobre o Projeto
 
